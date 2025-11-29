@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeuroClínica Equina: Simulador de Abordagem</title>
+    <!-- 1. Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 2. React e ReactDOM CDNs -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- 3. Babel CDN (Para compilar JSX no navegador) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- 4. Font Awesome (Para ícones) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" xintegrity="sha512-SnH57L/XzEa+w8kXW2m4f+XlYdO+F6N/P4X6+B7N9J/H3K7F/x6/Q==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <style>
+        /* Estilos básicos para garantir que o simulador ocupe a largura total */
+        body { margin: 0; padding: 0; background-color: #f9fafb; font-family: 'Inter', sans-serif; }
+        #root { width: 100%; min-height: 100vh; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+    
+    // Dados de Doenças e Diagnóstico Diferencial (DDx)
+    const DDX_DATA = {
+      ENCEFALO: {
+        name: "Encéfalo (Cérebro, Tronco Encefálico)",
+        ddx: [
+          { 
+            name: "Raiva (Zoonose - Lista A)", agent: "Vírus Rábico", tests: ["Eutanásia e Imunofluorescência Direta (IFD) do encéfalo", "LCR (não confirmatório, mas sugestivo)"], zoonotic: true, notifiable: true, 
+            clinicalTreatment: "Nenhum. Eutanásia compulsória (saúde pública).",
+            sanitaryMeasures: "Notificação Imediata e Compulsória, Eutanásia (altamente suspeitos/confirmados), Isolamento rigoroso, Medidas de Biossegurança Máxima, Orientação de Profilaxia Pós-Exposição Humana.",
+          },
+          { 
+            name: "Encefalomielites Equinas (EEE/WEE/VEE - Lista A)", agent: "Arbovírus", tests: ["Sorologia (IgM/IgG), PCR do sangue ou LCR"], zoonotic: true, notifiable: true, 
+            clinicalTreatment: "Suporte intensivo, anti-inflamatórios (DMSO, Flunixin). Prevenção: Vacinação.",
+            sanitaryMeasures: "Notificação Imediata, Isolamento de doentes, Restrição de trânsito animal na área, Controle de vetores (mosquitos), Ações de Vigilância Epidemiológica.",
+          },
+          { name: "Leucoencefalomalácia (LEME)", agent: "Fumonisin B1 (Toxina)", tests: ["Histórico alimentar (milho mofado), Necropsia (malácia cerebral)"], zoonotic: false, notifiable: false, clinicalTreatment: "Nenhum. Eutanásia. Remoção imediata da fonte alimentar.", },
+          { 
+            name: "Herpesvírus Equino-1 (EHV-1 - Forma Neurológica)", agent: "EHV-1", tests: ["PCR do 'swab' nasofaríngeo, PCR do sangue (viremia), LCR"], zoonotic: false, notifiable: true, 
+            clinicalTreatment: "Suporte intensivo, antivirais (Valacyclovir, se precoce), anti-inflamatórios.",
+            sanitaryMeasures: "Notificação Compulsória, Isolamento de doentes/expostos (21-28 dias), Monitoramento de temperatura retal do rebanho, Restrição/Proibição de trânsito/eventos.",
+          },
+          { name: "Trauma Craniano", agent: "Traumático", tests: ["Exame de imagem (TC/RM)"], zoonotic: false, notifiable: false, clinicalTreatment: "Manitol/solução salina hipertônica (para edema cerebral), suporte geral.", },
+          { 
+            name: "Doença de West Nile (WNV - Lista A)", agent: "Vírus WNV", tests: ["Sorologia (IgM/IgG), PCR"], zoonotic: true, notifiable: true, 
+            clinicalTreatment: "Suporte intensivo, anti-inflamatórios. Prevenção: Vacinação.",
+            sanitaryMeasures: "Notificação Imediata, Isolamento, Controle de vetores (mosquitos), Ações de Vigilância Epidemiológica e Saúde Pública.",
+          },
+          // --- Adições por Intoxicação ---
+          { 
+            name: "Intoxicação por Metais Pesados (Ex: Chumbo)", agent: "Chumbo (Pb) ou Outros", tests: ["Níveis de Metal no Sangue/Tecido", "Histórico de Exposição"], zoonotic: false, notifiable: false, 
+            clinicalTreatment: "Terapia de Quelação (Ca-EDTA, se indicado), Suporte intensivo.",
+          },
+          { 
+            name: "Intoxicação por Planta Neurotóxica (Ex: Ipomeia carnea)", agent: "Alcalóides (Ex: Swaisonina) ou Outros", tests: ["Histórico de pastagem", "Identificação da Planta", "Histopatologia"], zoonotic: false, notifiable: false, 
+            clinicalTreatment: "Remoção da Fonte, Suporte, Terapia sintomática (sedação/anticonvulsivantes, se necessário).",
+          },
+        ],
+      },
+      CEREBELO: {
+        name: "Cerebelo",
+        ddx: [
+          { name: "Ataxia Hereditária", agent: "Genética", tests: ["Histórico familiar, Biópsia do cerebelo (se viável)"], zoonotic: false, notifiable: false, clinicalTreatment: "Nenhum específico. Manejo para segurança e qualidade de vida." },
+          { name: "Abiotrofia Cerebelar", agent: "Genética", tests: ["Idade, Raça (ex: Árabe), Histórico familiar"], zoonotic: false, notifiable: false, clinicalTreatment: "Nenhum específico. Manejo para segurança e qualidade de vida." },
+          { name: "EPM (Mieloencefalite Protozoária Equina)", agent: "Sarcocystis neurona", tests: ["Sorologia (razão LCR/Soro)"], zoonotic: false, notifiable: false, clinicalTreatment: "Antiprotozoários (e.g., Ponazuril, Diclazuril) por meses." },
+        ],
+      },
+      MEDULA_CERVICAL: {
+        name: "Medula Espinhal (Cervical - C1-T2)",
+        ddx: [
+          { name: "Mieloencefalopatia Equina Estenótica (CSM - 'Wobbler')", agent: "Desenvolvimento/Genético", tests: ["Radiografia cervical (flexão/extensão), Mielografia (padrão-ouro)"], zoonotic: false, notifiable: false, clinicalTreatment: "Cirurgia (cesta intervertebral) ou tratamento conservador (restrição)." },
+          { name: "Trauma Medular (Fratura/Subluxação)", agent: "Traumático", tests: ["Radiografia, TC/RM"], zoonotic: false, notifiable: false, clinicalTreatment: "Estabilização e suporte intensivo (muito reservado)." },
+          { name: "EPM (Mieloencefalite Protozoária Equina)", agent: "Sarcocystis neurona", tests: ["Sorologia (razão LCR/Soro), Western Blot"], zoonotic: false, notifiable: false, clinicalTreatment: "Antiprotozoários (e.g., Ponazuril, Diclazuril) por meses." },
+          { 
+            name: "EHM (Mieloencefalopatia por Herpesvírus Equino)", agent: "EHV-1", tests: ["PCR do 'swab' nasofaríngeo, PCR do sangue (viremia), LCR"], zoonotic: false, notifiable: true, 
+            clinicalTreatment: "Suporte intensivo, antivirais (Valacyclovir, se precoce), anti-inflamatórios.",
+            sanitaryMeasures: "Notificação Compulsória, Isolamento de doentes/expostos (21-28 dias), Monitoramento de temperatura retal do rebanho, Restrição/Proibição de trânsito/eventos.",
+          },
+        ],
+      },
+      MEDULA_TORACOLOMBAR: {
+        name: "Medula Espinhal (Toracolombar - T3-Caudal)",
+        ddx: [
+          { name: "Trauma Medular", agent: "Traumático", tests: ["Radiografia, TC/RM"], zoonotic: false, notifiable: false, clinicalTreatment: "Estabilização cirúrgica ou tratamento conservador (prognóstico reservado)." },
+          { name: "EPM (Mieloencefalite Protozoária Equina)", agent: "Sarcocystis neurona", tests: ["Sorologia (razão LCR/Soro), Western Blot"], zoonotic: false, notifiable: false, clinicalTreatment: "Antiprotozoários (e.g., Ponazuril, Diclazuril) por meses." },
+          { name: "Neoplasia (Linfoma)", agent: "Neoplásico", tests: ["LCR (células atípicas), RM"], zoonotic: false, notifiable: false, clinicalTreatment: "Quimioterapia ou radioterapia (geralmente paliativo)." },
+        ],
+      },
+      NMI_PERIFERICO: {
+        name: "Neurônio Motor Inferior (NMI) / Nervos Periféricos / Junção Neuromuscular",
+        ddx: [
+          { name: "Tétano", agent: "Clostridium tetani", tests: ["Sinais clínicos (trismo, orelhas eretas), Histórico vacinal"], zoonotic: false, notifiable: false, clinicalTreatment: "Antitoxina, limpeza de ferida, suporte (sedação, relaxantes musculares)." },
+          { name: "Botulismo", agent: "Clostridium botulinum (Toxina)", tests: ["Toxina em fezes/alimentos, Eletromiografia (EMG)"], zoonotic: false, notifiable: false, clinicalTreatment: "Antitoxina (se precoce), ventilação assistida, suporte intensivo." },
+          { name: "EPM (Mieloencefalite Protozoária Equina) - forma atípica", agent: "Sarcocystis neurona", tests: ["Sorologia (razão LCR/Soro)"], zoonotic: false, notifiable: false, clinicalTreatment: "Antiprotozoários (e.g., Ponazuril, Diclazuril) por meses." },
+          { name: "Polineurite Equina (Cauda Equina)", agent: "Imunomediada", tests: ["Sinais clínicos de cauda e períneo, LCR (pleocitose)"], zoonotic: false, notifiable: false, clinicalTreatment: "Imunossupressão (corticosteroides) por longos períodos." },
+          // --- Adição por Intoxicação ---
+          { 
+            name: "Intoxicação por Organofosforados/Carbamatos", agent: "Inibidores de Colinesterase", tests: ["Atividade da Colinesterase (Sangue)", "Histórico de exposição a pesticidas"], zoonotic: false, notifiable: false, 
+            clinicalTreatment: "Antídoto (Atropina), Pralidoxima (PAM, se indicado), Lavagem da Pele, Suporte ventilatório.",
+          },
+        ],
+      },
+    };
+
+    // Mapeamento dos Sinais Clínicos por Localização
+    const SIGNS_MAPPING = [
+      // Encéfalo
+      { sign: "Alteração de Consciência (Depressão, Coma)", locations: ["ENCEFALO"] },
+      { sign: "Agressividade Inexplicável ou Excitação", locations: ["ENCEFALO"] },
+      { sign: "Convulsões", locations: ["ENCEFALO"] },
+      { sign: "Cegueira Central (Reflexo Pupilar Presente)", locations: ["ENCEFALO"] },
+      { sign: "Anormalidades de Nervos Cranianos (Assimetria Facial, Dificuldade de deglutição)", locations: ["ENCEFALO"] },
+
+      // Cerebelo
+      { sign: "Dismetria (Hipermetria, 'climbing air')", locations: ["CEREBELO"] },
+      { sign: "Ataxia de Base Ampla (Oscilação do Tronco)", locations: ["CEREBELO"] },
+      { sign: "Tremor de Intenção (ao tentar comer)", locations: ["CEREBELO"] },
+      { sign: "Força Muscular Voluntária Normal", locations: ["CEREBELO"] },
+
+      // Medula Cervical (C1-T2)
+      { sign: "Tetraparesia (Fraqueza nos 4 membros) e/ou Ataxia", locations: ["MEDULA_CERVICAL"] },
+      { sign: "Propriocepção Gravemente Comprometida (4 membros)", locations: ["MEDULA_CERVICAL"] },
+      { sign: "Sinais de NMS (Reflexos normais ou aumentados) em 4 membros (C1-C5)", locations: ["MEDULA_CERVICAL"] },
+      { sign: "Sinais de NMI nos Membros Torácicos (C6-T2)", locations: ["MEDULA_CERVICAL"] },
+
+      // Medula Toracolombar (T3-Caudal)
+      { sign: "Paraparesia (Fraqueza nos Membros Pélvicos)", locations: ["MEDULA_TORACOLOMBAR"] },
+      { sign: "Membros Torácicos Normais", locations: ["MEDULA_TORACOLOMBAR"] },
+      { sign: "Discretas Alterações Proprioceptivas Pélvicas", locations: ["MEDULA_TORACOLOMBAR"] },
+      { sign: "Disfunção Vesical/Retal (Incontinência, Bexiga Distendida)", locations: ["MEDULA_TORACOLOMBAR"] },
+
+      // NMI/Periférico
+      { sign: "Paralisia Flácida e Hipotonia Muscular", locations: ["NMI_PERIFERICO"] },
+      { sign: "Arreflexia (Reflexos Espinhais Diminuídos/Ausentes)", locations: ["NMI_PERIFERICO"] },
+      { sign: "Trismo (Mandíbula travada, Tétano)", locations: ["NMI_PERIFERICO"] },
+      { sign: "Fasciculações Musculares (Tremores Finos, Botulismo)", locations: ["NMI_PERIFERICO"] },
+    ];
+
+
+    const STEPS = [
+      "Triagem de Risco e Biossegurança",
+      "Sinais Clínicos e Localização", 
+      "Diagnóstico Diferencial (DDx)",
+      "Exames Complementares e Tratamento",
+    ];
+
+    const INITIAL_STATE = {
+      step: 0,
+      riskCategory: null,
+      selectedSigns: [], 
+      calculatedLocalization: null, 
+      localization: null, 
+      ddxSelection: null,
+      finalDiagnosis: null,
+      triageDecision: null,
+    };
+
+    // Componentes adaptados para ícones Font Awesome (FA)
+    const TriageCard = ({ iconClass, title, description, isSelected, onClick }) => (
+      <button
+        className={`p-6 border-2 rounded-xl text-left transition duration-300 ${
+          isSelected
+            ? 'border-indigo-600 bg-indigo-50 shadow-lg'
+            : 'border-gray-300 hover:border-indigo-400 hover:bg-gray-50'
+        } flex items-start space-x-4`}
+        onClick={onClick}
+      >
+        <i className={`${iconClass} w-8 h-8 text-indigo-600 flex-shrink-0 mt-1 text-2xl`}></i>
+        <div>
+          <h3 className="text-xl font-semibold text-gray-800">{title}</h3>
+          <p className="text-sm text-gray-600 mt-1">{description}</p>
+        </div>
+      </button>
+    );
+
+    const StepIndicator = ({ currentStep }) => (
+      <div className="flex items-center space-x-2 my-6 overflow-x-auto pb-2">
+        {STEPS.map((step, index) => (
+          <React.Fragment key={index}>
+            <div
+              className={`px-4 py-2 rounded-full text-xs font-medium transition duration-300 flex-shrink-0 whitespace-nowrap ${
+                index === currentStep
+                  ? 'bg-indigo-600 text-white shadow-md'
+                  : index < currentStep
+                  ? 'bg-green-100 text-green-700'
+                  : 'bg-gray-200 text-gray-500'
+              }`}
+            >
+              Passo {index + 1}: {step}
+            </div>
+            {index < STEPS.length - 1 && <i className="fas fa-chevron-right w-4 h-4 text-gray-400 flex-shrink-0"></i>}
+          </React.Fragment>
+        ))}
+      </div>
+    );
+
+    const App = () => {
+      const [state, setState] = React.useState(INITIAL_STATE);
+
+      const currentDDxList = React.useMemo(() => {
+        if (!state.localization) return [];
+        return DDX_DATA[state.localization]?.ddx || [];
+      }, [state.localization]);
+
+      const resetSimulation = React.useCallback(() => {
+        setState(INITIAL_STATE);
+      }, []);
+
+      const handleTriage = (decision) => {
+        setState(prev => ({
+          ...prev,
+          triageDecision: decision,
+          riskCategory: decision === 'suspeita' ? 'LISTA_A' : 'NAO_LISTA_A',
+          step: 1,
+        }));
+      };
+
+      const handleSignToggle = (sign) => {
+        setState(prev => {
+          const newSigns = prev.selectedSigns.includes(sign)
+            ? prev.selectedSigns.filter(s => s !== sign)
+            : [...prev.selectedSigns, sign];
+
+          return {
+            ...prev,
+            selectedSigns: newSigns,
+            calculatedLocalization: calculateLocalization(newSigns),
+          };
+        });
+      };
+
+      const calculateLocalization = (signs) => {
+        if (signs.length === 0) return null;
+
+        const scores = {};
+        Object.keys(DDX_DATA).forEach(key => scores[key] = 0);
+
+        signs.forEach(sign => {
+          const mapping = SIGNS_MAPPING.find(s => s.sign === sign);
+          if (mapping) {
+            mapping.locations.forEach(loc => {
+              scores[loc] = (scores[loc] || 0) + 1;
+            });
+          }
+        });
+
+        let maxScore = -1;
+        let strongestLocalization = null;
+
+        for (const [loc, score] of Object.entries(scores)) {
+          if (score > maxScore) {
+            maxScore = score;
+            strongestLocalization = loc;
+          } else if (score === maxScore && maxScore > 0) {
+            // Mantém a primeira localização com pontuação máxima
+          }
+        }
+
+        return maxScore > 0 ? strongestLocalization : null;
+      };
+
+      const handleProceedToDDx = () => {
+        if (state.calculatedLocalization) {
+          setState(prev => ({
+            ...prev,
+            localization: prev.calculatedLocalization,
+            step: 3,
+          }));
+        }
+      };
+
+      // --- RENDER FUNCTIONS ---
+
+      const renderStep0Triage = () => (
+        <div className="space-y-6">
+          <h2 className="text-2xl font-bold text-gray-800 flex items-center">
+            <i className="fas fa-exclamation-triangle w-6 h-6 mr-2 text-yellow-500"></i>
+            Passo 1: Triagem e Classificação de Risco
+          </h2>
+          <p className="text-gray-600">
+            Com base na apresentação inicial e histórico, classifique o caso provisoriamente em um dos dois grandes grupos:
+          </p>
+
+          <div className="grid md:grid-cols-2 gap-4">
+            <TriageCard
+              iconClass="fas fa-biohazard"
+              title="Grupo A: Potencialmente Zoonótico / Notificação Imediata"
+              description="Suspeita de Raiva, Encefalomielites Virais, EHV-1 Neurológico. **Critério Clínico Forte: Sinais de Disfunção Encefálica Aguda (Ex: Agressividade, Excitação, Depressão Grave, Cegueira Central).** O histórico de surtos na propriedade é um fator de alto suporte."
+              isSelected={state.triageDecision === 'suspeita'}
+              onClick={() => handleTriage('suspeita')}
+            />
+            <TriageCard
+              iconClass="fas fa-shield-alt"
+              title="Grupo B: Condições Majoritariamente Não Zoonóticas"
+              description="Suspeita de Trauma, CSM ('Wobbler'), EPM, Tétano/Botulismo. **Critério Clínico Forte: Sinais Limitados à Medula ou NMI, Sem Envolvimento Comportamental Encefálico Agudo.** Adotar **Biossegurança Padrão** e manejo clínico adequado."
+              isSelected={state.triageDecision === 'baixa'}
+              onClick={() => handleTriage('baixa')}
+            />
+          </div>
+        </div>
+      );
+
+      const renderStep1Biosafety = () => (
+        <div className="space-y-6">
+          <h2 className="text-2xl font-bold text-gray-800 flex items-center">
+            <i className="fas fa-shield-alt w-6 h-6 mr-2 text-green-600"></i>
+            Passo 2: Conduta de Biossegurança
+          </h2>
+
+          {state.riskCategory === 'LISTA_A' ? (
+            <div className="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded-md shadow-inner space-y-3">
+              <h3 className="font-bold flex items-center">
+                <i className="fas fa-times-circle w-5 h-5 mr-2"></i>
+                Conduta para Grupo A (Alto Risco)
+              </h3>
+              <ul className="list-disc list-inside space-y-1 ml-4 text-sm">
+                <li>**Biossegurança Máxima (Obrigatória):** Uso completo de EPI.</li>
+                <li>**Ato Imediato:** Contenção e isolamento seguro do animal.</li>
+                <li>**NOTIFICAÇÃO COMPULSÓRIA:** Comunicar Imediatamente a autoridade sanitária local (Serviço Veterinário Oficial).</li>
+              </ul>
+              <p className="mt-4 font-semibold">
+                <span className="text-black">Próximo Passo:</span> A semiologia deve ser realizada, mas com a máxima precaução.
+              </p>
+            </div>
+          ) : (
+            <div className="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 rounded-md shadow-inner space-y-3">
+              <h3 className="font-bold flex items-center">
+                <i className="fas fa-check-circle w-5 h-5 mr-2"></i>
+                Conduta para Grupo B (Risco Padrão)
+              </h3>
+              <p className="text-sm">
+                Mantenha as medidas padrão de biossegurança (EPI básico). O foco passa a ser o exame neurológico detalhado para localização e diagnóstico.
+              </p>
+            </div>
+          )}
+
+          <button
+            onClick={() => setState(prev => ({ ...prev, step: 2 }))}
+            className="mt-4 w-full md:w-auto px-6 py-3 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700 transition duration-300"
+          >
+            Prosseguir para Sinais Clínicos e Localização <i className="fas fa-chevron-right inline w-5 h-5 ml-1"></i>
+          </button>
+        </div>
+      );
+
+      const renderStep2Localization = () => (
+        <div className="space-y-6">
+          <h2 className="text-2xl font-bold text-gray-800 flex items-center">
+            <i className="fas fa-brain w-6 h-6 mr-2 text-indigo-600"></i>
+            Passo 3: Sinais Clínicos e Localização Neuroanatômica
+          </h2>
+          <p className="text-gray-600 mb-4">
+            Selecione os sinais clínicos observados no animal durante o **Exame Neurológico Completo**.
+          </p>
+
+          <div className="grid md:grid-cols-2 gap-4">
+            {SIGNS_MAPPING.map((item, index) => (
+              <div
+                key={index}
+                className={`flex items-center p-3 border rounded-lg cursor-pointer transition duration-150 ${
+                  state.selectedSigns.includes(item.sign)
+                    ? 'bg-indigo-100 border-indigo-600 shadow-sm'
+                    : 'bg-white border-gray-300 hover:bg-gray-50'
+                }`}
+                onClick={() => handleSignToggle(item.sign)}
+              >
+                <input
+                  type="checkbox"
+                  checked={state.selectedSigns.includes(item.sign)}
+                  readOnly
+                  className="form-checkbox h-5 w-5 text-indigo-600 rounded mr-3 flex-shrink-0"
+                />
+                <span className="text-sm text-gray-700 font-medium">{item.sign}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className={`mt-6 p-4 rounded-lg border-2 ${
+            state.calculatedLocalization ? 'border-green-500 bg-green-50' : 'border-gray-300 bg-gray-100'
+          } transition duration-300`}>
+            <h3 className="text-lg font-bold text-gray-800 flex items-center">
+              <i className="fas fa-search w-5 h-5 mr-2"></i>
+              Localização Sugerida:
+            </h3>
+            <p className="mt-1 text-xl font-extrabold text-green-700">
+              {state.calculatedLocalization
+                ? DDX_DATA[state.calculatedLocalization].name
+                : 'Selecione os sinais clínicos para calcular a localização.'}
+            </p>
+          </div>
+
+          {state.calculatedLocalization && (
+            <div className="mt-6">
+              <button
+                onClick={handleProceedToDDx}
+                className="w-full md:w-auto px-6 py-3 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700 transition duration-300"
+              >
+                Prosseguir para Diagnósticos Diferenciais ({DDX_DATA[state.calculatedLocalization].name}) <i className="fas fa-chevron-right inline w-5 h-5 ml-1"></i>
+              </button>
+            </div>
+          )}
+        </div>
+      );
+
+      const renderStep3DDx = () => {
+        const isGroupA = (ddx) => ddx.notifiable;
+
+        return (
+          <div className="space-y-6">
+            <h2 className="text-2xl font-bold text-gray-800 flex items-center">
+              <i className="fas fa-microscope w-6 h-6 mr-2 text-orange-600"></i>
+              Passo 4: Diagnóstico Diferencial (DDx)
+            </h2>
+            <p className="text-gray-600">
+              Com base na localização **{DDX_DATA[state.localization].name}**, selecione a principal suspeita clínica para guiar os exames complementares.
+            </p>
+
+            <div className="space-y-3">
+              {currentDDxList.map((ddx, index) => (
+                <div
+                  key={index}
+                  className={`p-4 border-2 rounded-lg cursor-pointer transition duration-200 ${
+                    state.ddxSelection === ddx.name
+                      ? 'border-orange-600 bg-orange-50 shadow-md'
+                      : 'border-gray-200 hover:border-gray-400'
+                  }`}
+                  onClick={() => setState(prev => ({ ...prev, ddxSelection: ddx.name }))}
+                >
+                  <div className="flex justify-between items-center">
+                    <h3 className="text-lg font-semibold text-gray-800">
+                      {ddx.name}
+                      {isGroupA(ddx) && <span className="ml-2 px-2 py-0.5 text-xs font-medium bg-red-500 text-white rounded-full">Grupo A / Lista A</span>}
+                      {ddx.zoonotic && <span className="ml-2 px-2 py-0.5 text-xs font-medium bg-yellow-500 text-white rounded-full">Zoonose</span>}
+                    </h3>
+                    <span className="text-sm text-gray-500">Agente: {ddx.agent}</span>
+                  </div>
+                  {state.ddxSelection === ddx.name && (
+                    <div className="mt-2 p-2 bg-white rounded border border-gray-100">
+                      <p className="font-medium text-sm text-gray-700">Exames Sugeridos:</p>
+                      <ul className="list-disc list-inside text-xs text-gray-600 ml-4">
+                        {ddx.tests.map((test, i) => <li key={i}>{test}</li>)}
+                      </ul>
+                      
+                      {isGroupA(ddx) ? (
+                        <>
+                          <p className="font-medium text-sm text-gray-700 mt-2 flex items-center">
+                            <i className='fas fa-anchor w-4 h-4 mr-1 text-red-600'/> Medidas Sanitárias Obrigatórias:
+                          </p>
+                          <p className="text-xs text-red-700 ml-4">{ddx.sanitaryMeasures}</p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="font-medium text-sm text-gray-700 mt-2">Princípio de Tratamento Clínico:</p>
+                          <p className="text-xs text-green-700 ml-4">{ddx.clinicalTreatment}</p>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {state.ddxSelection && (
+              <div className="mt-6">
+                <button
+                  onClick={() => setState(prev => ({ ...prev, step: 4 }))}
+                  className="w-full md:w-auto px-6 py-3 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700 transition duration-300"
+                >
+                  Avançar para Conclusão Diagnóstica <i className="fas fa-chevron-right inline w-5 h-5 ml-1"></i>
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      };
+
+      const renderStep4Conclusion = () => {
+        const selectedDDx = currentDDxList.find(ddx => ddx.name === state.ddxSelection);
+        if (!selectedDDx) return <p className="text-red-500">Erro: Diagnóstico Diferencial não encontrado.</p>;
+
+        const isGroupA = selectedDDx.notifiable;
+
+        return (
+          <div className="space-y-6">
+            <h2 className="text-2xl font-bold text-gray-800 flex items-center">
+              <i className="fas fa-check-circle w-6 h-6 mr-2 text-green-600"></i>
+              Passo 5: Conclusão Diagnóstica
+            </h2>
+            <div className="bg-gray-100 p-6 rounded-lg shadow-md space-y-4">
+              <h3 className="text-xl font-bold text-gray-800">Caminho Diagnóstico Selecionado:</h3>
+              <p>
+                **Localização:** <span className="font-semibold text-indigo-700">{DDX_DATA[state.localization].name}</span>
+              </p>
+              <p>
+                **Principal Suspeita Clínica:** <span className="font-semibold text-orange-700">{selectedDDx.name}</span>
+              </p>
+              <p className="border-t pt-2 mt-4 font-semibold text-gray-800">Plano de Exames Complementares:</p>
+              <ul className="list-disc list-inside text-gray-700 ml-4 space-y-1">
+                {selectedDDx.tests.map((test, i) => (
+                  <li key={i}>{test}</li>
+                ))}
+              </ul>
+              
+              {isGroupA ? (
+                <div className="border-t pt-2 mt-4">
+                  <p className="font-bold text-gray-800 flex items-center">
+                    <i className='fas fa-anchor w-5 h-5 mr-1 text-red-600'/> Medidas Sanitárias Obrigatórias:
+                  </p>
+                  <p className="text-red-700 font-medium ml-4">{selectedDDx.sanitaryMeasures}</p>
+                </div>
+              ) : (
+                <div className="border-t pt-2 mt-4">
+                  <p className="font-semibold text-gray-800">Princípio de Tratamento Clínico:</p>
+                  <p className="text-green-700 font-medium ml-4">{selectedDDx.clinicalTreatment}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-6 p-4 border rounded-lg bg-white shadow-lg">
+                <h4 className="text-lg font-bold text-indigo-600">Simulação de Resultado:</h4>
+                <p className="text-sm text-gray-700">
+                    Se os exames forem **positivos** para **{selectedDDx.name}**, o diagnóstico final está concluído.
+                </p>
+                {isGroupA && (
+                    <p className="text-sm font-semibold text-red-600 mt-2">
+                        <i className="fas fa-exclamation-triangle inline w-4 h-4 mr-1"/> LEMBRETE: Se confirmado, este diagnóstico (Grupo A/Lista A) exige o cumprimento rigoroso dos protocolos de sanidade animal e saúde pública.
+                    </p>
+                )}
+            </div>
+
+            <button
+              onClick={resetSimulation}
+              className="mt-6 w-full md:w-auto px-6 py-3 bg-red-600 text-white font-semibold rounded-lg shadow-md hover:bg-red-700 transition duration-300"
+            >
+              Iniciar Nova Abordagem <i className="fas fa-shield-alt inline w-5 h-5 ml-1"></i>
+            </button>
+          </div>
+        );
+      };
+
+      const renderCurrentStep = () => {
+        switch (state.step) {
+          case 0:
+            return renderStep0Triage();
+          case 1:
+            return renderStep1Biosafety();
+          case 2:
+            return renderStep2Localization();
+          case 3:
+            return renderStep3DDx();
+          case 4:
+            return renderStep4Conclusion();
+          default:
+            return renderStep0Triage();
+        }
+      };
+
+      return (
+        <div className="min-h-screen bg-gray-50 p-4 sm:p-8 font-sans">
+          <header className="text-center mb-10">
+            <h1 className="text-4xl font-extrabold text-indigo-800">
+              NeuroClínica Equina: Simulador de Abordagem
+            </h1>
+            <p className="text-gray-500 mt-2">Guia Prático de Biossegurança e Diagnóstico Neurológico</p>
+          </header>
+
+          <div className="max-w-4xl mx-auto bg-white p-6 sm:p-8 rounded-2xl shadow-xl">
+            <StepIndicator currentStep={state.step} />
+            <div className="border-t pt-6">
+              {renderCurrentStep()}
+            </div>
+          </div>
+
+          <footer className="max-w-4xl mx-auto text-center mt-10 text-sm text-gray-500">
+            <p>A ferramenta foca na priorização do risco zoonótico (Grupo A) e na semiologia para localização da lesão no Sistema Nervoso Central (SN).</p>
+          </footer>
+        </div>
+      );
+    };
+
+    // Renderiza o componente React na div com id="root"
+    const container = document.getElementById('root');
+    const root = ReactDOM.createRoot(container);
+    root.render(React.createElement(App));
+    </script>
+</body>
+</html>
+
